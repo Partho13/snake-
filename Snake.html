@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Snake-Made by Gemini</title>
+  <style>
+    * { box-sizing: border-box; touch-action: none; user-select: none; }
+    body {
+      margin: 0;
+      background: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 10px;
+      padding: 10px;
+    }
+    #top-bar {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    canvas {
+      background: #1d1f21;
+      border: 2px solid #4caf50;
+      max-width: 90vw;
+      max-height: 50vh;
+    }
+    #msg { min-height: 22px; color: #ff6b6b; font-weight: bold; }
+    button {
+      padding: 8px 14px;
+      font-size: 15px;
+      border: none;
+      border-radius: 6px;
+      background: #4caf50;
+      color: #fff;
+      font-weight: bold;
+    }
+    #toggle-controls { background: #2196f3; }
+    #dpad {
+      display: none;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(3, 56px);
+      gap: 6px;
+      margin-top: 4px;
+    }
+    #dpad.active { display: grid; }
+    .pad-btn {
+      background: #2c2f33;
+      border: 2px solid #4caf50;
+      border-radius: 10px;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .pad-btn:active { background: #4caf50; }
+    #btn-up { grid-column: 2; grid-row: 1; }
+    #btn-left { grid-column: 1; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+    #btn-down { grid-column: 2; grid-row: 3; }
+  </style>
+</head>
+<body>
+  <div id="top-bar">
+    <div>Score: <span id="score">0</span></div>
+    <button id="toggle-controls">Controls: Swipe</button>
+  </div>
+
+  <canvas id="game" width="360" height="360"></canvas>
+  <div id="msg"></div>
+  <button id="restart" style="display:none;">Play Again</button>
+
+  <div id="dpad">
+    <button class="pad-btn" id="btn-up">▲</button>
+    <button class="pad-btn" id="btn-left">◀</button>
+    <button class="pad-btn" id="btn-right">▶</button>
+    <button class="pad-btn" id="btn-down">▼</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const msgEl = document.getElementById("msg");
+    const restartBtn = document.getElementById("restart");
+    const toggleBtn = document.getElementById("toggle-controls");
+    const dpadEl = document.getElementById("dpad");
+
+    const gridSize = 20;
+    const tileCount = canvas.width / gridSize;
+
+    /** @type {{x: number, y: number}[]} */
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let food = { x: 0, y: 0 };
+    let score = 0;
+    let gameOver = false;
+    /** @type {number | undefined} */
+    let loopId;
+    let useDpad = false;
+
+    function spawnFood() {
+      while (true) {
+        const pos = {
+          x: Math.floor(Math.random() * tileCount),
+          y: Math.floor(Math.random() * tileCount)
+        };
+        if (!snake.some(seg => seg.x === pos.x && seg.y === pos.y)) {
+          return pos;
+        }
+      }
+    }
+
+    function initGame() {
+      snake = [
+        { x: 9, y: 9 },
+        { x: 8, y: 9 },
+        { x: 7, y: 9 }
+      ];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      gameOver = false;
+      scoreEl.textContent = String(score);
+      msgEl.textContent = "";
+      restartBtn.style.display = "none";
+      food = spawnFood();
+
+      clearInterval(loopId);
+      loopId = setInterval(tick, 130);
+    }
+
+    function tick() {
+      if (gameOver) return;
+      dir = nextDir;
+
+      const head = {
+        x: snake[0].x + dir.x,
+        y: snake[0].y + dir.y
+      };
+      const hitWall =
+        head.x < 0 ||
+        head.x >= tileCount ||
+        head.y < 0 ||
+        head.y >= tileCount;
+      const hitSelf = snake.some(
+        seg => seg.x === head.x && seg.y === head.y
+      );
+
+      if (hitWall || hitSelf) {
+        gameOver = true;
+        clearInterval(loopId);
+        msgEl.textContent = "Game Over!";
+        restartBtn.style.display = "inline-block";
+        return;
+      }
+
+      snake.unshift(head);
+
+      if (head.x === food.x && head.y === food.y) {
+        score += 1;
+        scoreEl.textContent = String(score);
+        food = spawnFood();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#1d1f21";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#ff5252";
+      ctx.fillRect(
+        food.x * gridSize,
+        food.y * gridSize,
+        gridSize - 2,
+        gridSize - 2
+      );
+
+      snake.forEach((seg, i) => {
+        ctx.fillStyle = i === 0 ? "#81c784" : "#4caf50";
+        ctx.fillRect(
+          seg.x * gridSize,
+          seg.y * gridSize,
+          gridSize - 2,
+          gridSize - 2
+        );
+      });
+    }
+
+    /**
+     * @param {number} x
+     * @param {number} y
+     */
+    function setDirection(x, y) {
+      if (x === -dir.x && y === -dir.y) return;
+      nextDir = { x, y };
+    }
+
+    // Toggle Swipe vs D-Pad
+    toggleBtn.addEventListener("click", () => {
+      useDpad = !useDpad;
+      dpadEl.classList.toggle("active", useDpad);
+      if (useDpad) {
+        toggleBtn.textContent = "Controls: D-Pad";
+      } else {
+        toggleBtn.textContent = "Controls: Swipe";
+      }
+    });
+
+    /**
+     * D-Pad button handlers (touchstart for instant response on mobile)
+     * @param {string} id
+     * @param {number} x
+     * @param {number} y
+     */
+    function bindPad(id, x, y) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      /** @param {Event} e */
+      const handler = e => {
+        e.preventDefault();
+        setDirection(x, y);
+      };
+      btn.addEventListener("touchstart", handler, { passive: false });
+      btn.addEventListener("mousedown", handler);
+    }
+    bindPad("btn-up", 0, -1);
+    bindPad("btn-down", 0, 1);
+    bindPad("btn-left", -1, 0);
+    bindPad("btn-right", 1, 0);
+
+    // Swipe controls (disabled when D-Pad is active)
+    let startX = 0;
+    let startY = 0;
+
+    canvas.addEventListener("touchstart", e => {
+      if (useDpad) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", e => {
+      if (useDpad) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+
+      if (Math.abs(dx) > Math.abs(dy)) {
+        setDirection(dx > 0 ? 1 : -1, 0);
+      } else {
+        setDirection(0, dy > 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowUp" || e.key === "w") setDirection(0, -1);
+      if (e.key === "ArrowDown" || e.key === "s") setDirection(0, 1);
+      if (e.key === "ArrowLeft" || e.key === "a") setDirection(-1, 0);
+      if (e.key === "ArrowRight" || e.key === "d") setDirection(1, 0);
+    });
+
+    restartBtn.addEventListener("click", initGame);
+
+    initGame();
+    draw();
+  </script>
+</body>
+</html>
